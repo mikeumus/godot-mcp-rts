@@ -71,6 +71,20 @@ func _init():
             get_uid(params)
         "resave_resources":
             resave_resources(params)
+        "get_scene_tree":
+            get_scene_tree(params)
+        "remove_node":
+            remove_node(params)
+        "set_node_property":
+            set_node_property(params)
+        "create_script":
+            create_script(params)
+        "attach_script":
+            attach_script(params)
+        "list_scripts":
+            list_scripts(params)
+        "take_screenshot":
+            take_screenshot(params)
         _:
             log_error("Unknown operation: " + operation)
             quit(1)
@@ -1190,3 +1204,284 @@ func save_scene(params):
             printerr("Failed to save scene: " + str(error))
     else:
         printerr("Failed to pack scene: " + str(result))
+
+# =============================================================================
+# NEW TOOLS (v0.3.0): scene inspection, node manipulation, script mgmt, screenshots
+# =============================================================================
+
+# Helper: normalize a res:// path
+func _normalize_res_path(path_str):
+    if path_str.begins_with("res://"):
+        return path_str
+    return "res://" + path_str
+
+# Helper: load and instantiate a scene file
+func _load_scene_root(params):
+    var full_scene_path = _normalize_res_path(params.scene_path)
+    if not FileAccess.file_exists(full_scene_path):
+        printerr("Scene file does not exist at: " + full_scene_path)
+        return null
+    var scene = load(full_scene_path)
+    if not scene:
+        printerr("Failed to load scene: " + full_scene_path)
+        return null
+    return scene.instantiate()
+
+# Helper: walk a node tree and produce a nested dict
+func _node_to_dict(node, include_properties):
+    var data = {
+        "name": node.name,
+        "type": node.get_class(),
+        "path": str(node.get_path()),
+        "script": "",
+        "children": [],
+    }
+    var node_script = node.get_script()
+    if node_script:
+        data.script = node_script.resource_path
+    if include_properties:
+        var props = {}
+        if "position" in node:
+            props["position"] = str(node.position)
+        if "visible" in node:
+            props["visible"] = node.visible
+        data["properties"] = props
+    for child in node.get_children():
+        data.children.append(_node_to_dict(child, include_properties))
+    return data
+
+# Get the hierarchical tree of a scene as JSON
+func get_scene_tree(params):
+    print("Getting scene tree for: " + params.scene_path)
+    var scene_root = _load_scene_root(params)
+    if not scene_root:
+        quit(1)
+        return
+    var include_properties = params.get("include_properties", false)
+    var tree = _node_to_dict(scene_root, include_properties)
+    # Emit a machine-parseable marker for the Node side to parse
+    print("SCENE_TREE:" + JSON.stringify(tree))
+
+# Remove a node from a scene and save
+func remove_node(params):
+    print("Removing node from scene: " + params.scene_path)
+    var full_scene_path = _normalize_res_path(params.scene_path)
+    var scene_root = _load_scene_root(params)
+    if not scene_root:
+        quit(1)
+        return
+    var node_path = params.node_path
+    if node_path.begins_with("root/"):
+        node_path = node_path.substr(5)
+    if node_path == "" or node_path == "root":
+        printerr("Cannot remove the root node; replace the scene instead")
+        quit(1)
+        return
+    var target = scene_root.get_node_or_null(node_path)
+    if not target:
+        printerr("Node not found: " + params.node_path)
+        quit(1)
+        return
+    target.get_parent().remove_child(target)
+    target.queue_free()
+    var packed_scene = PackedScene.new()
+    var pack_result = packed_scene.pack(scene_root)
+    if pack_result != OK:
+        printerr("Failed to pack scene: " + str(pack_result))
+        quit(1)
+        return
+    var save_error = ResourceSaver.save(packed_scene, full_scene_path)
+    if save_error != OK:
+        printerr("Failed to save scene: " + str(save_error))
+        quit(1)
+        return
+    print("Node removed successfully: " + params.node_path)
+
+# Set properties on an existing node and save
+func set_node_property(params):
+    print("Setting node properties in: " + params.scene_path)
+    var full_scene_path = _normalize_res_path(params.scene_path)
+    var scene_root = _load_scene_root(params)
+    if not scene_root:
+        quit(1)
+        return
+    var node_path = params.node_path
+    if node_path.begins_with("root/"):
+        node_path = node_path.substr(5)
+    var target = scene_root if node_path == "" else scene_root.get_node_or_null(node_path)
+    if not target:
+        printerr("Node not found: " + params.node_path)
+        quit(1)
+        return
+    if not params.has("properties"):
+        printerr("No properties provided")
+        quit(1)
+        return
+    var properties = params.properties
+    for prop in properties:
+        if debug_mode:
+            print("Setting " + str(prop) + " = " + str(properties[prop]))
+        target.set(prop, properties[prop])
+    var packed_scene = PackedScene.new()
+    var pack_result = packed_scene.pack(scene_root)
+    if pack_result != OK:
+        printerr("Failed to pack scene: " + str(pack_result))
+        quit(1)
+        return
+    var save_error = ResourceSaver.save(packed_scene, full_scene_path)
+    if save_error != OK:
+        printerr("Failed to save scene: " + str(save_error))
+        quit(1)
+        return
+    print("Node properties updated successfully")
+
+# Create a new GDScript file at a given path
+func create_script(params):
+    print("Creating script at: " + params.script_path)
+    var full_script_path = _normalize_res_path(params.script_path)
+    var content = ""
+    if params.has("content") and params.content != "":
+        content = params.content
+    else:
+        var extends_class = "Node"
+        if params.has("extends_class"):
+            extends_class = params.extends_class
+        content = "extends " + extends_class + "\n\n\nfunc _ready():\n    pass\n"
+    # Ensure parent dir exists
+    var base_dir_rel = full_script_path.get_base_dir().substr(6)  # strip 'res://'
+    if base_dir_rel != "":
+        var dir = DirAccess.open("res://")
+        if dir and not dir.dir_exists(base_dir_rel):
+            dir.make_dir_recursive(base_dir_rel)
+    var file = FileAccess.open(full_script_path, FileAccess.WRITE)
+    if not file:
+        printerr("Failed to open file for writing: " + full_script_path)
+        printerr("Error: " + str(FileAccess.get_open_error()))
+        quit(1)
+        return
+    file.store_string(content)
+    file.close()
+    print("Script created successfully at: " + full_script_path)
+
+# Attach an existing script to a node in a scene and save
+func attach_script(params):
+    print("Attaching script to node in: " + params.scene_path)
+    var full_scene_path = _normalize_res_path(params.scene_path)
+    var scene_root = _load_scene_root(params)
+    if not scene_root:
+        quit(1)
+        return
+    var node_path = params.node_path
+    if node_path.begins_with("root/"):
+        node_path = node_path.substr(5)
+    var target = scene_root if node_path == "" else scene_root.get_node_or_null(node_path)
+    if not target:
+        printerr("Node not found: " + params.node_path)
+        quit(1)
+        return
+    var full_script_path = _normalize_res_path(params.script_path)
+    if not FileAccess.file_exists(full_script_path):
+        printerr("Script file does not exist: " + full_script_path)
+        quit(1)
+        return
+    var script_res = load(full_script_path)
+    if not script_res:
+        printerr("Failed to load script: " + full_script_path)
+        quit(1)
+        return
+    target.set_script(script_res)
+    var packed_scene = PackedScene.new()
+    var pack_result = packed_scene.pack(scene_root)
+    if pack_result != OK:
+        printerr("Failed to pack scene: " + str(pack_result))
+        quit(1)
+        return
+    var save_error = ResourceSaver.save(packed_scene, full_scene_path)
+    if save_error != OK:
+        printerr("Failed to save scene: " + str(save_error))
+        quit(1)
+        return
+    print("Script attached successfully")
+
+# Recursively list all .gd scripts in the project
+func list_scripts(params):
+    print("Listing scripts in project")
+    var search_dir = "res://"
+    if params.has("directory") and params.directory != "":
+        search_dir = _normalize_res_path(params.directory)
+    var scripts = []
+    _collect_scripts(search_dir, scripts)
+    print("SCRIPTS_LIST:" + JSON.stringify(scripts))
+
+func _collect_scripts(dir_path, results):
+    var dir = DirAccess.open(dir_path)
+    if not dir:
+        return
+    dir.list_dir_begin()
+    var file_name = dir.get_next()
+    while file_name != "":
+        if file_name.begins_with("."):
+            file_name = dir.get_next()
+            continue
+        var full_path = dir_path
+        if not full_path.ends_with("/"):
+            full_path += "/"
+        full_path += file_name
+        if dir.current_is_dir():
+            _collect_scripts(full_path, results)
+        elif file_name.ends_with(".gd"):
+            results.append(full_path)
+        file_name = dir.get_next()
+    dir.list_dir_end()
+
+# Take a screenshot of a scene rendered into the main Window viewport.
+# Requires Godot to run with a rendering driver (do NOT pass --headless).
+# Uses RenderingServer.force_draw() for synchronous rendering so we don't
+# have to yield — because _init() on a SceneTree script unconditionally
+# calls quit() after the dispatcher returns, any await here would race quit().
+# Known limitation: this runs without autoloads, so scenes that depend on
+# GameState/SelectionManager/etc. will not render correctly in isolation.
+func take_screenshot(params):
+    print("Taking screenshot of: " + params.scene_path)
+    var full_scene_path = _normalize_res_path(params.scene_path)
+    if not FileAccess.file_exists(full_scene_path):
+        printerr("Scene file does not exist: " + full_scene_path)
+        quit(1)
+        return
+    var output_path = "user://screenshot.png"
+    if params.has("output_path") and params.output_path != "":
+        output_path = params.output_path
+    var scene = load(full_scene_path)
+    if not scene:
+        printerr("Failed to load scene: " + full_scene_path)
+        quit(1)
+        return
+    var instance = scene.instantiate()
+    root.add_child(instance)
+    # Force synchronous rendering — two draws so the texture is valid on the
+    # second pass (first pass may still have uninitialized targets).
+    RenderingServer.force_sync()
+    RenderingServer.force_draw(false)
+    RenderingServer.force_draw(false)
+    var viewport_tex = root.get_texture()
+    if not viewport_tex:
+        printerr("Failed to get viewport texture (requires a rendering driver; do not use --headless)")
+        quit(1)
+        return
+    var img = viewport_tex.get_image()
+    if not img:
+        printerr("Failed to capture viewport image (image readback returned null)")
+        quit(1)
+        return
+    var save_path = output_path
+    var is_user_path = output_path.begins_with("user://")
+    var is_res_path = output_path.begins_with("res://")
+    if not is_user_path and not is_res_path:
+        save_path = "res://" + output_path
+    var save_err = img.save_png(save_path)
+    if save_err != OK:
+        printerr("Failed to save screenshot: " + str(save_err))
+        quit(1)
+        return
+    var absolute_save = ProjectSettings.globalize_path(save_path)
+    print("SCREENSHOT_SAVED:" + absolute_save)

@@ -1,241 +1,211 @@
+# Godot MCP RTS
 
-# Godot MCP
+Extended MCP (Model Context Protocol) server for Godot game engine with **RTS agentic testing capabilities**.
 
-[![Github-sponsors](https://img.shields.io/badge/sponsor-30363D?style=for-the-badge&logo=GitHub-Sponsors&logoColor=#EA4AAA)](https://github.com/sponsors/Coding-Solo)
+Forked from [Coding-Solo/godot-mcp](https://github.com/Coding-Solo/godot-mcp).
 
 [![](https://badge.mcpx.dev?type=server 'MCP Server')](https://modelcontextprotocol.io/introduction)
 [![Made with Godot](https://img.shields.io/badge/Made%20with-Godot-478CBF?style=flat&logo=godot%20engine&logoColor=white)](https://godotengine.org)
-[![](https://img.shields.io/badge/Node.js-339933?style=flat&logo=nodedotjs&logoColor=white 'Node.js')](https://nodejs.org/en/download/)
 [![](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white 'TypeScript')](https://www.typescriptlang.org/)
 
-[![](https://img.shields.io/github/last-commit/Coding-Solo/godot-mcp 'Last Commit')](https://github.com/Coding-Solo/godot-mcp/commits/main)
-[![](https://img.shields.io/github/stars/Coding-Solo/godot-mcp 'Stars')](https://github.com/Coding-Solo/godot-mcp/stargazers)
-[![](https://img.shields.io/github/forks/Coding-Solo/godot-mcp 'Forks')](https://github.com/Coding-Solo/godot-mcp/network/members)
-[![](https://img.shields.io/badge/License-MIT-red.svg 'MIT License')](https://opensource.org/licenses/MIT)
+## What's New in RTS Fork
 
-```text
-                           (((((((             (((((((                          
-                        (((((((((((           (((((((((((                      
-                        (((((((((((((       (((((((((((((                       
-                        (((((((((((((((((((((((((((((((((                       
-                        (((((((((((((((((((((((((((((((((                       
-         (((((      (((((((((((((((((((((((((((((((((((((((((      (((((        
-       (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((      
-     ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((    
-    ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((    
-      (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((     
-        (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((       
-         (((((((((((@@@@@@@(((((((((((((((((((((((((((@@@@@@@(((((((((((        
-         (((((((((@@@@,,,,,@@@(((((((((((((((((((((@@@,,,,,@@@@(((((((((        
-         ((((((((@@@,,,,,,,,,@@(((((((@@@@@(((((((@@,,,,,,,,,@@@((((((((        
-         ((((((((@@@,,,,,,,,,@@(((((((@@@@@(((((((@@,,,,,,,,,@@@((((((((        
-         (((((((((@@@,,,,,,,@@((((((((@@@@@((((((((@@,,,,,,,@@@(((((((((        
-         ((((((((((((@@@@@@(((((((((((@@@@@(((((((((((@@@@@@((((((((((((        
-         (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((        
-         (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((        
-         @@@@@@@@@@@@@((((((((((((@@@@@@@@@@@@@((((((((((((@@@@@@@@@@@@@        
-         ((((((((( @@@(((((((((((@@(((((((((((@@(((((((((((@@@ (((((((((        
-         (((((((((( @@((((((((((@@@(((((((((((@@@((((((((((@@ ((((((((((        
-          (((((((((((@@@@@@@@@@@@@@(((((((((((@@@@@@@@@@@@@@(((((((((((         
-           (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((          
-              (((((((((((((((((((((((((((((((((((((((((((((((((((((             
-                 (((((((((((((((((((((((((((((((((((((((((((((((                
-                        (((((((((((((((((((((((((((((((((                       
-                                                                                
+This fork adds **agentic game testing** capabilities for RTS games:
 
-                          /$$      /$$  /$$$$$$  /$$$$$$$ 
-                         | $$$    /$$$ /$$__  $$| $$__  $$
-                         | $$$$  /$$$$| $$  \__/| $$  \ $$
-                         | $$ $$/$$ $$| $$      | $$$$$$$/
-                         | $$  $$$| $$| $$      | $$____/ 
-                         | $$\  $ | $$| $$    $$| $$      
-                         | $$ \/  | $$|  $$$$$$/| $$      
-                         |__/     |__/ \______/ |__/       
-```
-
-A Model Context Protocol (MCP) server for interacting with the Godot game engine.
-
-## Introduction
-
-Godot MCP enables AI assistants to launch the Godot editor, run projects, capture debug output, and control project execution - all through a standardized interface.
-
-This direct feedback loop helps AI assistants like Claude understand what works and what doesn't in real Godot projects, leading to better code generation and debugging assistance.
+- **Test Harness Tools** - Validate scenarios, check entity scenes, run controlled tests
+- **TestController** - GDScript autoload for in-game unit control and state snapshots
+- **Scenario DSL** - Define test flows with players, spawns, and assertions
 
 ## Features
 
-- **Launch Godot Editor**: Open the Godot editor for a specific project
-- **Run Godot Projects**: Execute Godot projects in debug mode
-- **Capture Debug Output**: Retrieve console output and error messages
-- **Control Execution**: Start and stop Godot projects programmatically
-- **Get Godot Version**: Retrieve the installed Godot version
-- **List Godot Projects**: Find Godot projects in a specified directory
-- **Project Analysis**: Get detailed information about project structure
-- **Scene Management**:
-  - Create new scenes with specified root node types
-  - Add nodes to existing scenes with customizable properties
-  - Load sprites and textures into Sprite2D nodes
-  - Export 3D scenes as MeshLibrary resources for GridMap
-  - Save scenes with options for creating variants
-- **UID Management** (for Godot 4.4+):
-  - Get UID for specific files
-  - Update UID references by resaving resources
+### Original Godot MCP Tools
+- `launch_editor` - Launch Godot editor for a project
+- `run_project` - Run a Godot project and capture output
+- `get_debug_output` - Get debug output from running project
+- `stop_project` - Stop running project
+- `get_godot_version` - Get installed Godot version
+- `list_projects` - List Godot projects in a directory
+- `get_project_info` - Get project metadata
+- `create_scene` - Create new scene files
+- `add_node` - Add nodes to scenes
+- `load_sprite` - Load sprites into Sprite2D nodes
+- `export_mesh_library` - Export scenes as MeshLibrary
+- `save_scene` - Save scene changes
+- `get_uid` / `update_project_uids` - UID management (Godot 4.4+)
 
-## Requirements
+### New Test Harness Tools
 
-- [Godot Engine](https://godotengine.org/download) installed on your system
-- Node.js and npm
-- An AI assistant that supports MCP (Cline, Cursor, etc.)
+| Tool | Description |
+|------|-------------|
+| `test_get_info` | Get test harness capabilities and project info |
+| `test_get_game_state` | Get game state snapshot (autoloads, constants, config) |
+| `test_validate_scenario` | Validate test scenario configuration |
+| `test_check_entity` | Check if unit/building/resource scenes exist |
+| `test_validate_paths` | Validate all entity paths for a race |
+| `test_run_scenario` | Run game with test harness mode enabled |
 
-## Installation and Configuration
-
-### Step 1: Install and Build
-
-First, clone the repository and build the MCP server:
+## Installation
 
 ```bash
-git clone https://github.com/Coding-Solo/godot-mcp.git
-cd godot-mcp
+# Clone this repo
+git clone https://github.com/mikeumus/godot-mcp-rts.git
+cd godot-mcp-rts
+
+# Install and build
 npm install
 npm run build
 ```
 
-### Step 2: Configure with Your AI Assistant
+## Configuration
 
-#### Option A: Configure with Cline
+### Claude Code
 
-Add to your Cline MCP settings file (`~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json`):
-
-```json
-{
-  "mcpServers": {
-    "godot": {
-      "command": "node",
-      "args": ["/absolute/path/to/godot-mcp/build/index.js"],
-      "env": {
-        "DEBUG": "true"                  // Optional: Enable detailed logging
-      },
-      "disabled": false,
-      "autoApprove": [
-        "launch_editor",
-        "run_project",
-        "get_debug_output",
-        "stop_project",
-        "get_godot_version",
-        "list_projects",
-        "get_project_info",
-        "create_scene",
-        "add_node",
-        "load_sprite",
-        "export_mesh_library",
-        "save_scene",
-        "get_uid",
-        "update_project_uids"
-      ]
-    }
-  }
-}
-```
-
-#### Option B: Configure with Cursor
-
-**Using the Cursor UI:**
-
-1. Go to **Cursor Settings** > **Features** > **MCP**
-2. Click on the **+ Add New MCP Server** button
-3. Fill out the form:
-   - Name: `godot` (or any name you prefer)
-   - Type: `command`
-   - Command: `node /absolute/path/to/godot-mcp/build/index.js`
-4. Click "Add"
-5. You may need to press the refresh button in the top right corner of the MCP server card to populate the tool list
-
-**Using Project-Specific Configuration:**
-
-Create a file at `.cursor/mcp.json` in your project directory with the following content:
+Add to your MCP settings (`.claude/settings.json` or global settings):
 
 ```json
 {
   "mcpServers": {
     "godot": {
       "command": "node",
-      "args": ["/absolute/path/to/godot-mcp/build/index.js"],
+      "args": ["/path/to/godot-mcp-rts/build/index.js"],
       "env": {
-        "DEBUG": "true"                  // Enable detailed logging
+        "GODOT_PATH": "/Applications/Godot.app/Contents/MacOS/Godot"
       }
     }
   }
 }
 ```
 
-### Step 3: Optional Environment Variables
+### Cline / Cursor
 
-You can customize the server behavior with these environment variables:
+Same configuration format - see original README below for IDE-specific paths.
 
-- `GODOT_PATH`: Path to the Godot executable (overrides automatic detection)
-- `DEBUG`: Set to "true" to enable detailed server-side debug logging
+### Environment Variables
 
-## Example Prompts
+- `GODOT_PATH` - Path to Godot executable (auto-detected if not set)
+- `DEBUG` - Set to `true` for debug logging
 
-Once configured, your AI assistant will automatically run the MCP server when needed. You can use prompts like:
+## Test Harness Usage
 
-```text
-"Launch the Godot editor for my project at /path/to/project"
+### 1. Get Test Info
 
-"Run my Godot project and show me any errors"
-
-"Get information about my Godot project structure"
-
-"Analyze my Godot project structure and suggest improvements"
-
-"Help me debug this error in my Godot project: [paste error]"
-
-"Write a GDScript for a character controller with double jump and wall sliding"
-
-"Create a new scene with a Player node in my Godot project"
-
-"Add a Sprite2D node to my player scene and load the character texture"
-
-"Export my 3D models as a MeshLibrary for use with GridMap"
-
-"Create a UI scene with buttons and labels for my game's main menu"
-
-"Get the UID for a specific script file in my Godot 4.4 project"
-
-"Update UID references in my Godot project after upgrading to 4.4"
+```
+test_get_info(projectPath: "/path/to/game")
 ```
 
-## Implementation Details
+Returns protocol version, supported operations, and game project info.
 
-### Architecture
+### 2. Check Entity Scenes
 
-The Godot MCP server uses a bundled GDScript approach for complex operations:
+```
+test_check_entity(
+  projectPath: "/path/to/game",
+  entityType: "worker",
+  race: "humans"
+)
+```
 
-1. **Direct Commands**: Simple operations like launching the editor or getting project info use Godot's built-in CLI commands directly.
-2. **Bundled Operations Script**: Complex operations like creating scenes or adding nodes use a single, comprehensive GDScript file (`godot_operations.gd`) that handles all operations.
+Verifies a unit/building/resource scene exists and returns its properties.
 
-This architecture provides several benefits:
+### 3. Validate All Paths
 
-- **No Temporary Files**: Eliminates the need for temporary script files, keeping your system clean
-- **Simplified Codebase**: Centralizes all Godot operations in one (somewhat) organized file
-- **Better Maintainability**: Makes it easier to add new operations or modify existing ones
-- **Improved Error Handling**: Provides consistent error reporting across all operations
-- **Reduced Overhead**: Minimizes file I/O operations for better performance
+```
+test_validate_paths(
+  projectPath: "/path/to/game",
+  race: "humans"
+)
+```
 
-The bundled script accepts operation type and parameters as JSON, allowing for flexible and dynamic operation execution without generating temporary files for each operation.
+Checks that all expected unit/building/resource scenes exist.
 
-## Troubleshooting
+### 4. Validate Scenario
 
-- **Godot Not Found**: Set the GODOT_PATH environment variable to your Godot executable
-- **Connection Issues**: Ensure the server is running and restart your AI assistant
-- **Invalid Project Path**: Ensure the path points to a directory containing a project.godot file
-- **Build Issues**: Make sure all dependencies are installed by running `npm install`
-- **For Cursor Specifically**:
--   Ensure the MCP server shows up and is enabled in Cursor settings (Settings > MCP)
--   MCP tools can only be run using the Agent chat profile (Cursor Pro or Business subscription)
--   Use "Yolo Mode" to automatically run MCP tool requests
+```
+test_validate_scenario(
+  projectPath: "/path/to/game",
+  config: {
+    players: [
+      { id: 0, race: "humans", startingGold: 500 }
+    ],
+    spawn: [
+      { type: "worker", player: 0, position: { x: 0, z: 0 } }
+    ]
+  }
+)
+```
+
+Validates a scenario configuration before running it.
+
+### 5. Run Test Scenario
+
+```
+test_run_scenario(
+  projectPath: "/path/to/game",
+  timeout: 30000
+)
+```
+
+Launches the game with `--test-harness` flag for controlled testing.
+
+## TestController Integration
+
+For full agentic testing with unit control, add the TestController to your Godot project:
+
+### Setup
+
+1. Copy `tests/harness/test_controller.gd` to your project
+2. Add as autoload or include in test scenes
+3. The controller activates when game runs with `--test-harness` flag
+
+### Capabilities
+
+```gdscript
+# Setup scenario
+TestController.setup_scenario({
+    players: [{ id: 0, race: "humans", startingGold: 500 }],
+    spawn: [{ type: "worker", player: 0, position: { x: 0, z: 0 }, alias: "w1" }]
+})
+
+# Control units
+TestController.command_unit("w1", "move", { target: { x: 50, z: 0 } })
+TestController.command_unit("w1", "gather", { target: "gold_mine_01" })
+
+# Get state
+var state = TestController.get_game_state()
+var unit_state = TestController.get_unit_state("w1")
+
+# Validate
+var result = TestController.assert_state([
+    { path: "players[0].gold", operator: "gt", value: 0 }
+])
+```
+
+## Architecture
+
+```
+Claude Code → Extended Godot MCP → Test Operations (GDScript) → Game State
+     ↑                                      │
+     └──────── State Snapshots (JSON) ──────┘
+```
+
+## Development
+
+```bash
+# Build
+npm run build
+
+# Watch mode
+npm run watch
+
+# Run MCP inspector
+npm run inspector
+```
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT
 
-[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/coding-solo-godot-mcp-badge.png)](https://mseep.ai/app/coding-solo-godot-mcp)
+## Credits
+
+- Original [godot-mcp](https://github.com/Coding-Solo/godot-mcp) by Coding-Solo
+- Extended for RTS testing by As Above, So Below team

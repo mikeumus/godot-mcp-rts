@@ -90,6 +90,11 @@ class GodotServer {
     'directory': 'directory',
     'recursive': 'recursive',
     'scene': 'scene',
+    'include_properties': 'includeProperties',
+    'script_path': 'scriptPath',
+    'extends_class': 'extendsClass',
+    'content': 'content',
+    'properties': 'properties',
   };
 
   /**
@@ -139,8 +144,8 @@ class GodotServer {
     // Initialize the MCP server
     this.server = new Server(
       {
-        name: 'godot-mcp',
-        version: '0.1.0',
+        name: 'godot-mcp-rts',
+        version: '0.3.0',
       },
       {
         capabilities: {
@@ -923,6 +928,250 @@ class GodotServer {
             required: ['projectPath'],
           },
         },
+        // =======================================================================
+        // TEST HARNESS TOOLS - Agentic game testing capabilities
+        // =======================================================================
+        {
+          name: 'test_get_info',
+          description: 'Get information about the test harness capabilities and game project',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: {
+                type: 'string',
+                description: 'Path to the Godot project directory',
+              },
+            },
+            required: ['projectPath'],
+          },
+        },
+        {
+          name: 'test_get_game_state',
+          description: 'Get a snapshot of game state including available autoloads, constants, and configuration',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: {
+                type: 'string',
+                description: 'Path to the Godot project directory',
+              },
+              include: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Optional: specific categories to include (players, units, buildings, resources, disasters)',
+              },
+            },
+            required: ['projectPath'],
+          },
+        },
+        {
+          name: 'test_validate_scenario',
+          description: 'Validate that a test scenario configuration is valid before running it',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: {
+                type: 'string',
+                description: 'Path to the Godot project directory',
+              },
+              config: {
+                type: 'object',
+                description: 'Scenario configuration to validate',
+                properties: {
+                  players: {
+                    type: 'array',
+                    description: 'Player configurations',
+                  },
+                  spawn: {
+                    type: 'array',
+                    description: 'Entities to spawn',
+                  },
+                  timeOfDay: {
+                    type: 'string',
+                    description: 'Time of day setting',
+                  },
+                },
+              },
+            },
+            required: ['projectPath', 'config'],
+          },
+        },
+        {
+          name: 'test_check_entity',
+          description: 'Check if a unit, building, or resource scene exists and get its properties',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: {
+                type: 'string',
+                description: 'Path to the Godot project directory',
+              },
+              entityType: {
+                type: 'string',
+                description: 'Type of entity (worker, soldier, town_hall, gold_mine, etc.)',
+              },
+              race: {
+                type: 'string',
+                description: 'Race for race-specific entities (humans, orcs, undead). Default: humans',
+              },
+            },
+            required: ['projectPath', 'entityType'],
+          },
+        },
+        {
+          name: 'test_validate_paths',
+          description: 'Validate that all unit/building scene paths exist for a race',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: {
+                type: 'string',
+                description: 'Path to the Godot project directory',
+              },
+              race: {
+                type: 'string',
+                description: 'Race to validate (humans, orcs, undead). Default: humans',
+              },
+            },
+            required: ['projectPath'],
+          },
+        },
+        {
+          name: 'test_run_scenario',
+          description: 'Run the game with test harness mode enabled for a specific scenario',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: {
+                type: 'string',
+                description: 'Path to the Godot project directory',
+              },
+              scene: {
+                type: 'string',
+                description: 'Optional: specific test scene to run',
+              },
+              timeout: {
+                type: 'number',
+                description: 'Optional: timeout in milliseconds before stopping the test (default: 30000)',
+              },
+            },
+            required: ['projectPath'],
+          },
+        },
+        {
+          name: 'test_check_mlx',
+          description: 'Check MLX local LLM server health and Apple Silicon platform compatibility',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: {
+                type: 'string',
+                description: 'Path to the Godot project directory',
+              },
+              mlxUrl: {
+                type: 'string',
+                description: 'Optional: MLX server URL (default: http://127.0.0.1:8090)',
+              },
+            },
+            required: ['projectPath'],
+          },
+        },
+        // =====================================================================
+        // v0.3.0 TOOLS - scene inspection, node manipulation, script mgmt, screenshots
+        // =====================================================================
+        {
+          name: 'get_scene_tree',
+          description: 'Get the hierarchical node tree of a scene file as JSON',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              scenePath: { type: 'string', description: 'Path to the scene file (relative to project)' },
+              includeProperties: { type: 'boolean', description: 'Include basic properties (position, visible) on each node' },
+            },
+            required: ['projectPath', 'scenePath'],
+          },
+        },
+        {
+          name: 'remove_node',
+          description: 'Remove a node from a scene and save',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              scenePath: { type: 'string', description: 'Path to the scene file (relative to project)' },
+              nodePath: { type: 'string', description: 'Path to the node to remove (e.g., "root/Player/Weapon")' },
+            },
+            required: ['projectPath', 'scenePath', 'nodePath'],
+          },
+        },
+        {
+          name: 'set_node_property',
+          description: 'Set one or more properties on an existing node and save the scene',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              scenePath: { type: 'string', description: 'Path to the scene file (relative to project)' },
+              nodePath: { type: 'string', description: 'Path to the target node' },
+              properties: { type: 'object', description: 'Map of property name to value' },
+            },
+            required: ['projectPath', 'scenePath', 'nodePath', 'properties'],
+          },
+        },
+        {
+          name: 'create_script',
+          description: 'Create a new GDScript file with optional content or default template',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              scriptPath: { type: 'string', description: 'Path where the script will be saved (relative to project)' },
+              content: { type: 'string', description: 'Optional: full script content. If omitted, a default template is generated' },
+              extendsClass: { type: 'string', description: 'Optional: base class for the default template (default: Node)' },
+            },
+            required: ['projectPath', 'scriptPath'],
+          },
+        },
+        {
+          name: 'attach_script',
+          description: 'Attach an existing GDScript to a node in a scene',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              scenePath: { type: 'string', description: 'Path to the scene file (relative to project)' },
+              nodePath: { type: 'string', description: 'Path to the target node' },
+              scriptPath: { type: 'string', description: 'Path to the script file (relative to project)' },
+            },
+            required: ['projectPath', 'scenePath', 'nodePath', 'scriptPath'],
+          },
+        },
+        {
+          name: 'list_scripts',
+          description: 'Recursively list all .gd scripts in the project or a subdirectory',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              directory: { type: 'string', description: 'Optional: subdirectory to search (relative to project, default: root)' },
+            },
+            required: ['projectPath'],
+          },
+        },
+        {
+          name: 'take_screenshot',
+          description: 'Render a scene and capture a PNG screenshot of the viewport. Requires a rendering driver (not fully headless).',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              scenePath: { type: 'string', description: 'Path to the scene file (relative to project)' },
+              outputPath: { type: 'string', description: 'Optional: where to save PNG (user:// or res:// or project-relative). Default: user://screenshot.png' },
+            },
+            required: ['projectPath', 'scenePath'],
+          },
+        },
       ],
     }));
 
@@ -958,6 +1207,36 @@ class GodotServer {
           return await this.handleGetUid(request.params.arguments);
         case 'update_project_uids':
           return await this.handleUpdateProjectUids(request.params.arguments);
+        // Test harness tools
+        case 'test_get_info':
+          return await this.handleTestGetInfo(request.params.arguments);
+        case 'test_get_game_state':
+          return await this.handleTestGetGameState(request.params.arguments);
+        case 'test_validate_scenario':
+          return await this.handleTestValidateScenario(request.params.arguments);
+        case 'test_check_entity':
+          return await this.handleTestCheckEntity(request.params.arguments);
+        case 'test_validate_paths':
+          return await this.handleTestValidatePaths(request.params.arguments);
+        case 'test_run_scenario':
+          return await this.handleTestRunScenario(request.params.arguments);
+        case 'test_check_mlx':
+          return await this.handleTestCheckMlx(request.params.arguments);
+        // v0.3.0 tools
+        case 'get_scene_tree':
+          return await this.handleGetSceneTree(request.params.arguments);
+        case 'remove_node':
+          return await this.handleRemoveNode(request.params.arguments);
+        case 'set_node_property':
+          return await this.handleSetNodeProperty(request.params.arguments);
+        case 'create_script':
+          return await this.handleCreateScript(request.params.arguments);
+        case 'attach_script':
+          return await this.handleAttachScript(request.params.arguments);
+        case 'list_scripts':
+          return await this.handleListScripts(request.params.arguments);
+        case 'take_screenshot':
+          return await this.handleTakeScreenshot(request.params.arguments);
         default:
           throw new McpError(
             ErrorCode.MethodNotFound,
@@ -2149,6 +2428,868 @@ class GodotServer {
           'Check if the GODOT_PATH environment variable is set correctly',
           'Verify the project path is accessible',
         ]
+      );
+    }
+  }
+
+  // ==========================================================================
+  // TEST HARNESS HANDLERS
+  // ==========================================================================
+
+  /**
+   * Path to the test operations script
+   */
+  private get testOperationsScriptPath(): string {
+    return join(__dirname, 'scripts', 'test_operations.gd');
+  }
+
+  /**
+   * Execute a test operation using the test_operations.gd script
+   */
+  private async executeTestOperation(
+    operation: string,
+    params: OperationParams,
+    projectPath: string
+  ): Promise<{ stdout: string; stderr: string; result?: any }> {
+    this.logDebug(`Executing test operation: ${operation}`);
+
+    if (!this.godotPath) {
+      await this.detectGodotPath();
+      if (!this.godotPath) {
+        throw new Error('Could not find a valid Godot executable path');
+      }
+    }
+
+    try {
+      const paramsJson = JSON.stringify(params);
+      const isWindows = process.platform === 'win32';
+      const quotedParams = isWindows
+        ? `\"${paramsJson.replace(/\"/g, '\\"')}\"`
+        : `'${paramsJson.replace(/'/g, "'\\''")}'`;
+
+      const cmd = [
+        `"${this.godotPath}"`,
+        '--headless',
+        '--path',
+        `"${projectPath}"`,
+        '--script',
+        `"${this.testOperationsScriptPath}"`,
+        operation,
+        quotedParams,
+      ].join(' ');
+
+      this.logDebug(`Test command: ${cmd}`);
+
+      const { stdout, stderr } = await execAsync(cmd);
+
+      // Parse TEST_RESULT from stdout
+      let result: any = null;
+      const resultMatch = stdout.match(/TEST_RESULT:(.+)/);
+      if (resultMatch) {
+        try {
+          result = JSON.parse(resultMatch[1]);
+        } catch (e) {
+          this.logDebug(`Failed to parse test result: ${e}`);
+        }
+      }
+
+      return { stdout, stderr, result };
+    } catch (error: unknown) {
+      if (error instanceof Error && 'stdout' in error && 'stderr' in error) {
+        const execError = error as Error & { stdout: string; stderr: string };
+
+        // Try to parse result even from error output
+        let result: any = null;
+        const resultMatch = execError.stdout.match(/TEST_RESULT:(.+)/);
+        if (resultMatch) {
+          try {
+            result = JSON.parse(resultMatch[1]);
+          } catch (e) {
+            // Ignore parse errors
+          }
+        }
+
+        return {
+          stdout: execError.stdout,
+          stderr: execError.stderr,
+          result,
+        };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Handle test_get_info - Get test harness capabilities
+   */
+  private async handleTestGetInfo(args: any) {
+    args = this.normalizeParameters(args);
+
+    if (!args.projectPath) {
+      return this.createErrorResponse('Project path is required', [
+        'Provide a valid path to a Godot project directory',
+      ]);
+    }
+
+    if (!this.validatePath(args.projectPath)) {
+      return this.createErrorResponse('Invalid project path', [
+        'Provide a valid path without ".." or other potentially unsafe characters',
+      ]);
+    }
+
+    try {
+      const { result, stderr } = await this.executeTestOperation(
+        'get_test_info',
+        {},
+        args.projectPath
+      );
+
+      if (result?.error) {
+        return this.createErrorResponse(`Test operation failed: ${result.error}`, []);
+      }
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(result || { error: 'No result returned' }, null, 2),
+          },
+        ],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to get test info: ${error?.message || 'Unknown error'}`,
+        ['Ensure Godot is installed correctly', 'Check the project path']
+      );
+    }
+  }
+
+  /**
+   * Handle test_get_game_state - Get game state snapshot
+   */
+  private async handleTestGetGameState(args: any) {
+    args = this.normalizeParameters(args);
+
+    if (!args.projectPath) {
+      return this.createErrorResponse('Project path is required', [
+        'Provide a valid path to a Godot project directory',
+      ]);
+    }
+
+    if (!this.validatePath(args.projectPath)) {
+      return this.createErrorResponse('Invalid project path', [
+        'Provide a valid path without ".." or other potentially unsafe characters',
+      ]);
+    }
+
+    try {
+      const params: any = {};
+      if (args.include) {
+        params.include = args.include;
+      }
+
+      const { result, stderr } = await this.executeTestOperation(
+        'get_game_state',
+        params,
+        args.projectPath
+      );
+
+      if (result?.error) {
+        return this.createErrorResponse(`Test operation failed: ${result.error}`, []);
+      }
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(result || { error: 'No result returned' }, null, 2),
+          },
+        ],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to get game state: ${error?.message || 'Unknown error'}`,
+        ['Ensure Godot is installed correctly', 'Check the project path']
+      );
+    }
+  }
+
+  /**
+   * Handle test_validate_scenario - Validate scenario configuration
+   */
+  private async handleTestValidateScenario(args: any) {
+    args = this.normalizeParameters(args);
+
+    if (!args.projectPath) {
+      return this.createErrorResponse('Project path is required', [
+        'Provide a valid path to a Godot project directory',
+      ]);
+    }
+
+    if (!args.config) {
+      return this.createErrorResponse('Scenario config is required', [
+        'Provide a scenario configuration object with players and spawn definitions',
+      ]);
+    }
+
+    if (!this.validatePath(args.projectPath)) {
+      return this.createErrorResponse('Invalid project path', [
+        'Provide a valid path without ".." or other potentially unsafe characters',
+      ]);
+    }
+
+    try {
+      const { result, stderr } = await this.executeTestOperation(
+        'validate_scenario',
+        { config: args.config },
+        args.projectPath
+      );
+
+      if (result?.error) {
+        return this.createErrorResponse(`Validation failed: ${result.error}`, []);
+      }
+
+      const isValid = result?.valid ?? false;
+      const errors = result?.errors || [];
+      const warnings = result?.warnings || [];
+
+      let text = `Scenario Validation: ${isValid ? 'VALID' : 'INVALID'}\n\n`;
+
+      if (errors.length > 0) {
+        text += `Errors:\n${errors.map((e: string) => `  - ${e}`).join('\n')}\n\n`;
+      }
+
+      if (warnings.length > 0) {
+        text += `Warnings:\n${warnings.map((w: string) => `  - ${w}`).join('\n')}\n`;
+      }
+
+      return {
+        content: [{ type: 'text', text }],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to validate scenario: ${error?.message || 'Unknown error'}`,
+        ['Ensure Godot is installed correctly', 'Check the project path']
+      );
+    }
+  }
+
+  /**
+   * Handle test_check_entity - Check if entity scene exists
+   */
+  private async handleTestCheckEntity(args: any) {
+    args = this.normalizeParameters(args);
+
+    if (!args.projectPath) {
+      return this.createErrorResponse('Project path is required', [
+        'Provide a valid path to a Godot project directory',
+      ]);
+    }
+
+    if (!args.entityType) {
+      return this.createErrorResponse('Entity type is required', [
+        'Provide an entity type like "worker", "soldier", "town_hall", "gold_mine"',
+      ]);
+    }
+
+    if (!this.validatePath(args.projectPath)) {
+      return this.createErrorResponse('Invalid project path', [
+        'Provide a valid path without ".." or other potentially unsafe characters',
+      ]);
+    }
+
+    try {
+      const { result, stderr } = await this.executeTestOperation(
+        'check_resources',
+        {
+          entityType: args.entityType,
+          race: args.race || 'humans',
+        },
+        args.projectPath
+      );
+
+      if (result?.error) {
+        return this.createErrorResponse(`Check failed: ${result.error}`, []);
+      }
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(result || { error: 'No result returned' }, null, 2),
+          },
+        ],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to check entity: ${error?.message || 'Unknown error'}`,
+        ['Ensure Godot is installed correctly', 'Check the project path']
+      );
+    }
+  }
+
+  /**
+   * Handle test_validate_paths - Validate all paths for a race
+   */
+  private async handleTestValidatePaths(args: any) {
+    args = this.normalizeParameters(args);
+
+    if (!args.projectPath) {
+      return this.createErrorResponse('Project path is required', [
+        'Provide a valid path to a Godot project directory',
+      ]);
+    }
+
+    if (!this.validatePath(args.projectPath)) {
+      return this.createErrorResponse('Invalid project path', [
+        'Provide a valid path without ".." or other potentially unsafe characters',
+      ]);
+    }
+
+    try {
+      const { result, stderr } = await this.executeTestOperation(
+        'validate_unit_paths',
+        { race: args.race || 'humans' },
+        args.projectPath
+      );
+
+      if (result?.error) {
+        return this.createErrorResponse(`Validation failed: ${result.error}`, []);
+      }
+
+      const allValid = result?.allValid ?? false;
+      const missing = result?.missing || [];
+
+      let text = `Path Validation for ${result?.race || 'humans'}: ${allValid ? 'ALL VALID' : 'MISSING PATHS'}\n\n`;
+
+      if (!allValid && missing.length > 0) {
+        text += `Missing paths:\n${missing.map((p: string) => `  - ${p}`).join('\n')}\n\n`;
+      }
+
+      text += `\nDetails:\n${JSON.stringify(result, null, 2)}`;
+
+      return {
+        content: [{ type: 'text', text }],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to validate paths: ${error?.message || 'Unknown error'}`,
+        ['Ensure Godot is installed correctly', 'Check the project path']
+      );
+    }
+  }
+
+  /**
+   * Handle test_run_scenario - Run game with test harness
+   */
+  private async handleTestRunScenario(args: any) {
+    args = this.normalizeParameters(args);
+
+    if (!args.projectPath) {
+      return this.createErrorResponse('Project path is required', [
+        'Provide a valid path to a Godot project directory',
+      ]);
+    }
+
+    if (!this.validatePath(args.projectPath)) {
+      return this.createErrorResponse('Invalid project path', [
+        'Provide a valid path without ".." or other potentially unsafe characters',
+      ]);
+    }
+
+    try {
+      // Ensure godotPath is set
+      if (!this.godotPath) {
+        await this.detectGodotPath();
+        if (!this.godotPath) {
+          return this.createErrorResponse('Could not find Godot executable', [
+            'Ensure Godot is installed correctly',
+            'Set GODOT_PATH environment variable',
+          ]);
+        }
+      }
+
+      // Stop any existing process
+      if (this.activeProcess) {
+        await this.handleStopProject();
+      }
+
+      // Build the command with test harness flag
+      const cmdArgs = [
+        '--path',
+        args.projectPath,
+        '--test-harness',
+      ];
+
+      if (args.scene) {
+        cmdArgs.push(args.scene);
+      }
+
+      this.logDebug(`Running test scenario: ${this.godotPath} ${cmdArgs.join(' ')}`);
+
+      // Spawn the process
+      const godotProcess = spawn(this.godotPath, cmdArgs, {
+        env: { ...process.env },
+      });
+
+      const output: string[] = [];
+      const errors: string[] = [];
+
+      godotProcess.stdout.on('data', (data) => {
+        const text = data.toString();
+        output.push(text);
+        this.logDebug(`[GODOT OUT] ${text}`);
+      });
+
+      godotProcess.stderr.on('data', (data) => {
+        const text = data.toString();
+        errors.push(text);
+        this.logDebug(`[GODOT ERR] ${text}`);
+      });
+
+      this.activeProcess = {
+        process: godotProcess,
+        output,
+        errors,
+      };
+
+      // Set up auto-stop timeout if specified
+      const timeout = args.timeout || 30000;
+      setTimeout(() => {
+        if (this.activeProcess?.process === godotProcess) {
+          this.logDebug(`Test timeout (${timeout}ms) - stopping process`);
+          godotProcess.kill('SIGTERM');
+        }
+      }, timeout);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Test scenario started with PID ${godotProcess.pid}.\n\nUse get_debug_output to monitor progress.\nThe test will auto-stop after ${timeout}ms.\nUse stop_project to stop manually.`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to run test scenario: ${error?.message || 'Unknown error'}`,
+        ['Ensure Godot is installed correctly', 'Check the project path']
+      );
+    }
+  }
+
+  /**
+   * Handle test_check_mlx - Check MLX local LLM server health + platform info
+   */
+  private async handleTestCheckMlx(args: any) {
+    args = this.normalizeParameters(args);
+
+    if (!args.projectPath) {
+      return this.createErrorResponse('Project path is required', [
+        'Provide a valid path to a Godot project directory',
+      ]);
+    }
+
+    if (!this.validatePath(args.projectPath)) {
+      return this.createErrorResponse('Invalid project path', [
+        'Provide a valid path without ".." or other potentially unsafe characters',
+      ]);
+    }
+
+    const mlxUrl = args.mlxUrl || 'http://127.0.0.1:8090';
+
+    // Node.js platform info
+    const nodeArch = process.arch;
+    const isAppleSilicon = process.platform === 'darwin' && nodeArch === 'arm64';
+
+    // HTTP health check to MLX server
+    let mlxReachable = false;
+    let mlxModel: string | null = null;
+    let mlxError: string | null = null;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+
+      const response = await fetch(`${mlxUrl}/v1/models`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (response.ok) {
+        mlxReachable = true;
+        const data = await response.json() as any;
+        if (data?.data?.[0]?.id) {
+          mlxModel = data.data[0].id;
+        }
+      } else {
+        mlxError = `HTTP ${response.status}: ${response.statusText}`;
+      }
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        mlxError = 'Connection timed out (3s)';
+      } else {
+        mlxError = error?.message || 'Connection failed';
+      }
+    }
+
+    // GDScript platform info (Godot-side detection)
+    let godotPlatform: any = null;
+    try {
+      const { result } = await this.executeTestOperation(
+        'check_mlx_health',
+        {},
+        args.projectPath
+      );
+      godotPlatform = result;
+    } catch (error: any) {
+      this.logDebug(`GDScript platform check failed: ${error?.message}`);
+    }
+
+    const combined = {
+      mlxReachable,
+      mlxModel,
+      mlxUrl,
+      mlxError,
+      platform: {
+        nodeArch,
+        nodePlatform: process.platform,
+        isAppleSilicon,
+      },
+      godotPlatform,
+    };
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(combined, null, 2),
+        },
+      ],
+    };
+  }
+
+  // ==========================================================================
+  // v0.3.0 HANDLERS - scene inspection, node manipulation, script mgmt, screenshots
+  // ==========================================================================
+
+  /**
+   * Shared preflight: validate project + optional scene and ensure godot path is set.
+   */
+  private async preflightProject(
+    args: any,
+    requireSceneExists: boolean = false
+  ): Promise<{ ok: true } | { ok: false; response: any }> {
+    if (!args.projectPath) {
+      return {
+        ok: false,
+        response: this.createErrorResponse('Project path is required', [
+          'Provide a valid path to a Godot project directory',
+        ]),
+      };
+    }
+    if (!this.validatePath(args.projectPath)) {
+      return {
+        ok: false,
+        response: this.createErrorResponse('Invalid project path', [
+          'Provide a valid path without ".." or other unsafe characters',
+        ]),
+      };
+    }
+    const projectFile = join(args.projectPath, 'project.godot');
+    if (!existsSync(projectFile)) {
+      return {
+        ok: false,
+        response: this.createErrorResponse(`Not a valid Godot project: ${args.projectPath}`, [
+          'Ensure the path points to a directory containing a project.godot file',
+        ]),
+      };
+    }
+    if (requireSceneExists && args.scenePath) {
+      const scenePath = join(args.projectPath, args.scenePath);
+      if (!existsSync(scenePath)) {
+        return {
+          ok: false,
+          response: this.createErrorResponse(`Scene file does not exist: ${args.scenePath}`, [
+            'Ensure the scene path is correct',
+          ]),
+        };
+      }
+    }
+    if (!this.godotPath) {
+      await this.detectGodotPath();
+      if (!this.godotPath) {
+        return {
+          ok: false,
+          response: this.createErrorResponse('Could not find a valid Godot executable path', [
+            'Set GODOT_PATH environment variable',
+          ]),
+        };
+      }
+    }
+    return { ok: true };
+  }
+
+  /**
+   * Parse a stdout marker like "SCENE_TREE:{...}" into a JS object
+   */
+  private parseMarker(stdout: string, marker: string): any {
+    const regex = new RegExp(`${marker}:(.+)`);
+    const match = stdout.match(regex);
+    if (match) {
+      try {
+        return JSON.parse(match[1]);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  private async handleGetSceneTree(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
+    try {
+      const params: any = { scenePath: args.scenePath };
+      if (args.includeProperties !== undefined) {
+        params.includeProperties = args.includeProperties;
+      }
+      const { stdout, stderr } = await this.executeOperation('get_scene_tree', params, args.projectPath);
+      const tree = this.parseMarker(stdout, 'SCENE_TREE');
+      if (!tree) {
+        return this.createErrorResponse(
+          `Failed to parse scene tree output. stderr: ${stderr}`,
+          ['Verify the scene path', 'Check that the scene loads without errors']
+        );
+      }
+      return {
+        content: [{ type: 'text', text: JSON.stringify(tree, null, 2) }],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to get scene tree: ${error?.message || 'Unknown error'}`,
+        ['Ensure Godot is installed correctly', 'Verify the scene path']
+      );
+    }
+  }
+
+  private async handleRemoveNode(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    if (!args.nodePath) {
+      return this.createErrorResponse('nodePath is required', ['Provide the path of the node to remove']);
+    }
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
+    try {
+      const { stdout, stderr } = await this.executeOperation(
+        'remove_node',
+        { scenePath: args.scenePath, nodePath: args.nodePath },
+        args.projectPath
+      );
+      if (stderr && stderr.includes('Failed to')) {
+        return this.createErrorResponse(`Failed to remove node: ${stderr}`, []);
+      }
+      return {
+        content: [{ type: 'text', text: `Node removed: ${args.nodePath}\n\nOutput: ${stdout}` }],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to remove node: ${error?.message || 'Unknown error'}`,
+        []
+      );
+    }
+  }
+
+  private async handleSetNodeProperty(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    if (!args.nodePath || !args.properties) {
+      return this.createErrorResponse('nodePath and properties are required', []);
+    }
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
+    try {
+      const { stdout, stderr } = await this.executeOperation(
+        'set_node_property',
+        {
+          scenePath: args.scenePath,
+          nodePath: args.nodePath,
+          properties: args.properties,
+        },
+        args.projectPath
+      );
+      if (stderr && stderr.includes('Failed to')) {
+        return this.createErrorResponse(`Failed to set properties: ${stderr}`, []);
+      }
+      return {
+        content: [{ type: 'text', text: `Properties updated on ${args.nodePath}\n\nOutput: ${stdout}` }],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to set node property: ${error?.message || 'Unknown error'}`,
+        []
+      );
+    }
+  }
+
+  private async handleCreateScript(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    if (!args.scriptPath) {
+      return this.createErrorResponse('scriptPath is required', []);
+    }
+    if (!this.validatePath(args.scriptPath)) {
+      return this.createErrorResponse('Invalid scriptPath', []);
+    }
+    const pre = await this.preflightProject(args);
+    if (!pre.ok) return pre.response;
+    try {
+      const params: any = { scriptPath: args.scriptPath };
+      if (args.content) params.content = args.content;
+      if (args.extendsClass) params.extendsClass = args.extendsClass;
+      const { stdout, stderr } = await this.executeOperation('create_script', params, args.projectPath);
+      if (stderr && stderr.includes('Failed to')) {
+        return this.createErrorResponse(`Failed to create script: ${stderr}`, []);
+      }
+      return {
+        content: [{ type: 'text', text: `Script created at: ${args.scriptPath}\n\nOutput: ${stdout}` }],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to create script: ${error?.message || 'Unknown error'}`,
+        []
+      );
+    }
+  }
+
+  private async handleAttachScript(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    if (!args.nodePath || !args.scriptPath) {
+      return this.createErrorResponse('nodePath and scriptPath are required', []);
+    }
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
+    // Verify script exists too
+    const scriptAbs = join(args.projectPath, args.scriptPath);
+    if (!existsSync(scriptAbs)) {
+      return this.createErrorResponse(`Script file does not exist: ${args.scriptPath}`, [
+        'Use create_script to create it first',
+      ]);
+    }
+    try {
+      const { stdout, stderr } = await this.executeOperation(
+        'attach_script',
+        {
+          scenePath: args.scenePath,
+          nodePath: args.nodePath,
+          scriptPath: args.scriptPath,
+        },
+        args.projectPath
+      );
+      if (stderr && stderr.includes('Failed to')) {
+        return this.createErrorResponse(`Failed to attach script: ${stderr}`, []);
+      }
+      return {
+        content: [{ type: 'text', text: `Script ${args.scriptPath} attached to ${args.nodePath}\n\nOutput: ${stdout}` }],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to attach script: ${error?.message || 'Unknown error'}`,
+        []
+      );
+    }
+  }
+
+  private async handleListScripts(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    const pre = await this.preflightProject(args);
+    if (!pre.ok) return pre.response;
+    try {
+      const params: any = {};
+      if (args.directory) params.directory = args.directory;
+      const { stdout, stderr } = await this.executeOperation('list_scripts', params, args.projectPath);
+      const scripts = this.parseMarker(stdout, 'SCRIPTS_LIST');
+      if (!scripts) {
+        return this.createErrorResponse(
+          `Failed to parse scripts list. stderr: ${stderr}`,
+          []
+        );
+      }
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({ count: scripts.length, scripts }, null, 2),
+          },
+        ],
+      };
+    } catch (error: any) {
+      return this.createErrorResponse(
+        `Failed to list scripts: ${error?.message || 'Unknown error'}`,
+        []
+      );
+    }
+  }
+
+  /**
+   * Screenshot handler. Unlike other operations, we must NOT pass --headless,
+   * otherwise the rendering driver is disabled and we can't capture a frame.
+   */
+  private async handleTakeScreenshot(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
+    try {
+      const params: any = { scenePath: args.scenePath };
+      if (args.outputPath) params.outputPath = args.outputPath;
+      const paramsJson = JSON.stringify(this.convertCamelToSnakeCase(params));
+      const isWindows = process.platform === 'win32';
+      const quotedParams = isWindows
+        ? `\"${paramsJson.replace(/\"/g, '\\"')}\"`
+        : `'${paramsJson.replace(/'/g, "'\\''")}'`;
+      // NOTE: no --headless here; we need a rendering driver.
+      const cmd = [
+        `"${this.godotPath}"`,
+        '--path',
+        `"${args.projectPath}"`,
+        '--script',
+        `"${this.operationsScriptPath}"`,
+        'take_screenshot',
+        quotedParams,
+      ].join(' ');
+      this.logDebug(`Screenshot command: ${cmd}`);
+      const { stdout, stderr } = await execAsync(cmd);
+      const savedMatch = stdout.match(/SCREENSHOT_SAVED:(.+)/);
+      if (!savedMatch) {
+        return this.createErrorResponse(
+          `Failed to capture screenshot. stderr: ${stderr}\nstdout: ${stdout}`,
+          [
+            'Ensure Godot is not forced to headless mode',
+            'On macOS, verify the app has screen recording permission if required',
+          ]
+        );
+      }
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Screenshot saved to: ${savedMatch[1].trim()}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      // execAsync may still have stdout/stderr on failure
+      if (error && typeof error === 'object' && 'stdout' in error) {
+        const e = error as any;
+        const savedMatch = e.stdout?.match(/SCREENSHOT_SAVED:(.+)/);
+        if (savedMatch) {
+          return {
+            content: [{ type: 'text', text: `Screenshot saved to: ${savedMatch[1].trim()}` }],
+          };
+        }
+      }
+      return this.createErrorResponse(
+        `Failed to take screenshot: ${error?.message || 'Unknown error'}`,
+        []
       );
     }
   }
