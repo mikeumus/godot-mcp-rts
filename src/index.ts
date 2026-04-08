@@ -2839,6 +2839,31 @@ class GodotServer {
   }
 
   /**
+   * Validate a set of named filesystem-style path arguments at once.
+   * Skips entries that are undefined/null/empty so callers can pass optional fields.
+   * Note: do NOT use this for Godot scene-tree paths like "root/Player/Weapon" —
+   * those use ".." as legitimate parent-node syntax. Only filesystem-style paths
+   * (scenePath, scriptPath, outputPath, directory, etc.) should go through here.
+   */
+  private validatePaths(
+    paths: Record<string, string | undefined | null>
+  ): { ok: true } | { ok: false; response: any } {
+    for (const [name, value] of Object.entries(paths)) {
+      if (value === undefined || value === null || value === '') continue;
+      if (!this.validatePath(value)) {
+        return {
+          ok: false,
+          response: this.createErrorResponse(
+            `Invalid ${name}: must not contain ".." or other unsafe traversal sequences`,
+            [`Provide ${name} as a project-relative path or a res:// / user:// URL`]
+          ),
+        };
+      }
+    }
+    return { ok: true };
+  }
+
+  /**
    * Parse a stdout marker like "SCENE_TREE:{...}" into a JS object
    */
   private parseMarker(stdout: string, marker: string): any {
@@ -2856,6 +2881,8 @@ class GodotServer {
 
   private async handleGetSceneTree(rawArgs: any) {
     const args = this.normalizeParameters(rawArgs);
+    const paths = this.validatePaths({ scenePath: args.scenePath });
+    if (!paths.ok) return paths.response;
     const pre = await this.preflightProject(args, true);
     if (!pre.ok) return pre.response;
     try {
@@ -2887,6 +2914,8 @@ class GodotServer {
     if (!args.nodePath) {
       return this.createErrorResponse('nodePath is required', ['Provide the path of the node to remove']);
     }
+    const paths = this.validatePaths({ scenePath: args.scenePath });
+    if (!paths.ok) return paths.response;
     const pre = await this.preflightProject(args, true);
     if (!pre.ok) return pre.response;
     try {
@@ -2914,6 +2943,8 @@ class GodotServer {
     if (!args.nodePath || !args.properties) {
       return this.createErrorResponse('nodePath and properties are required', []);
     }
+    const paths = this.validatePaths({ scenePath: args.scenePath });
+    if (!paths.ok) return paths.response;
     const pre = await this.preflightProject(args, true);
     if (!pre.ok) return pre.response;
     try {
@@ -2974,6 +3005,8 @@ class GodotServer {
     if (!args.nodePath || !args.scriptPath) {
       return this.createErrorResponse('nodePath and scriptPath are required', []);
     }
+    const paths = this.validatePaths({ scenePath: args.scenePath, scriptPath: args.scriptPath });
+    if (!paths.ok) return paths.response;
     const pre = await this.preflightProject(args, true);
     if (!pre.ok) return pre.response;
     // Verify script exists too
@@ -3009,6 +3042,8 @@ class GodotServer {
 
   private async handleListScripts(rawArgs: any) {
     const args = this.normalizeParameters(rawArgs);
+    const paths = this.validatePaths({ directory: args.directory });
+    if (!paths.ok) return paths.response;
     const pre = await this.preflightProject(args);
     if (!pre.ok) return pre.response;
     try {
@@ -3044,6 +3079,8 @@ class GodotServer {
    */
   private async handleTakeScreenshot(rawArgs: any) {
     const args = this.normalizeParameters(rawArgs);
+    const paths = this.validatePaths({ scenePath: args.scenePath, outputPath: args.outputPath });
+    if (!paths.ok) return paths.response;
     const pre = await this.preflightProject(args, true);
     if (!pre.ok) return pre.response;
     try {
@@ -3118,6 +3155,8 @@ class GodotServer {
    */
   private async handleTestTakeScreenshot(rawArgs: any) {
     const args = this.normalizeParameters(rawArgs);
+    const paths = this.validatePaths({ outputPath: args.outputPath });
+    if (!paths.ok) return paths.response;
     const pre = await this.preflightProject(args);
     if (!pre.ok) return pre.response;
 

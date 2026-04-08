@@ -13,7 +13,11 @@
     "build": "tsc && node scripts/build.js",
     "prepare": "npm run build",
     "watch": "tsc --watch",
-    "inspector": "npx @modelcontextprotocol/inspector build/index.js"
+    "inspector": "npx @modelcontextprotocol/inspector build/index.js",
+    "test": "npm run test:smoke && npm run test:mutations",
+    "test:smoke": "node tests/e2e/smoke.mjs",
+    "test:mutations": "node tests/e2e/mutations.mjs",
+    "test:screenshot": "node tests/e2e/screenshot.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
