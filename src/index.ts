@@ -9,7 +9,7 @@
 
 import { fileURLToPath } from 'url';
 import { join, dirname, basename, normalize } from 'path';
-import { existsSync, readdirSync, mkdirSync } from 'fs';
+import { existsSync, readdirSync, mkdirSync, writeFileSync, readFileSync, unlinkSync } from 'fs';
 import { spawn } from 'child_process';
 import { promisify } from 'util';
 import { exec } from 'child_process';
@@ -1161,7 +1161,7 @@ class GodotServer {
         },
         {
           name: 'take_screenshot',
-          description: 'Render a scene and capture a PNG screenshot of the viewport. Requires a rendering driver (not fully headless).',
+          description: 'Render a scene headlessly via --script and capture a PNG. Best for standalone scenes without autoload deps. For real game scenes, prefer test_take_screenshot against a running game.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -1170,6 +1170,19 @@ class GodotServer {
               outputPath: { type: 'string', description: 'Optional: where to save PNG (user:// or res:// or project-relative). Default: user://screenshot.png' },
             },
             required: ['projectPath', 'scenePath'],
+          },
+        },
+        {
+          name: 'test_take_screenshot',
+          description: 'Capture a screenshot of the currently running game via file-based IPC with TestController. Requires the game to already be running (use run_project or test_run_scenario first). Works with autoloads and real scenes.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectPath: { type: 'string', description: 'Path to the Godot project directory' },
+              outputPath: { type: 'string', description: 'Optional: where to save PNG (res:// or project-relative). Default: .mcp_screenshots/capture_<id>.png' },
+              timeout: { type: 'number', description: 'Optional: poll timeout in ms (default: 10000)' },
+            },
+            required: ['projectPath'],
           },
         },
       ],
@@ -1237,6 +1250,8 @@ class GodotServer {
           return await this.handleListScripts(request.params.arguments);
         case 'take_screenshot':
           return await this.handleTakeScreenshot(request.params.arguments);
+        case 'test_take_screenshot':
+          return await this.handleTestTakeScreenshot(request.params.arguments);
         default:
           throw new McpError(
             ErrorCode.MethodNotFound,
@@ -1658,50 +1673,11 @@ class GodotServer {
    * Handle the get_project_info tool
    */
   private async handleGetProjectInfo(args: any) {
-    // Normalize parameters to camelCase
     args = this.normalizeParameters(args);
-    
-    if (!args.projectPath) {
-      return this.createErrorResponse(
-        'Project path is required',
-        ['Provide a valid path to a Godot project directory']
-      );
-    }
-  
-    if (!this.validatePath(args.projectPath)) {
-      return this.createErrorResponse(
-        'Invalid project path',
-        ['Provide a valid path without ".." or other potentially unsafe characters']
-      );
-    }
-  
+    const pre = await this.preflightProject(args);
+    if (!pre.ok) return pre.response;
+    const projectFile = join(args.projectPath, 'project.godot');
     try {
-      // Ensure godotPath is set
-      if (!this.godotPath) {
-        await this.detectGodotPath();
-        if (!this.godotPath) {
-          return this.createErrorResponse(
-            'Could not find a valid Godot executable path',
-            [
-              'Ensure Godot is installed correctly',
-              'Set GODOT_PATH environment variable to specify the correct path',
-            ]
-          );
-        }
-      }
-  
-      // Check if the project directory exists and contains a project.godot file
-      const projectFile = join(args.projectPath, 'project.godot');
-      if (!existsSync(projectFile)) {
-        return this.createErrorResponse(
-          `Not a valid Godot project: ${args.projectPath}`,
-          [
-            'Ensure the path points to a directory containing a project.godot file',
-            'Use list_projects to find valid Godot projects',
-          ]
-        );
-      }
-  
       this.logDebug(`Getting project info for: ${args.projectPath}`);
   
       // Get Godot version
@@ -1759,36 +1735,16 @@ class GodotServer {
    * Handle the create_scene tool
    */
   private async handleCreateScene(args: any) {
-    // Normalize parameters to camelCase
     args = this.normalizeParameters(args);
-    
-    if (!args.projectPath || !args.scenePath) {
-      return this.createErrorResponse(
-        'Project path and scene path are required',
-        ['Provide valid paths for both the project and the scene']
-      );
+    if (!args.scenePath) {
+      return this.createErrorResponse('scenePath is required', []);
     }
-
-    if (!this.validatePath(args.projectPath) || !this.validatePath(args.scenePath)) {
-      return this.createErrorResponse(
-        'Invalid path',
-        ['Provide valid paths without ".." or other potentially unsafe characters']
-      );
+    if (!this.validatePath(args.scenePath)) {
+      return this.createErrorResponse('Invalid scenePath', []);
     }
-
+    const pre = await this.preflightProject(args);
+    if (!pre.ok) return pre.response;
     try {
-      // Check if the project directory exists and contains a project.godot file
-      const projectFile = join(args.projectPath, 'project.godot');
-      if (!existsSync(projectFile)) {
-        return this.createErrorResponse(
-          `Not a valid Godot project: ${args.projectPath}`,
-          [
-            'Ensure the path points to a directory containing a project.godot file',
-            'Use list_projects to find valid Godot projects',
-          ]
-        );
-      }
-
       // Prepare parameters for the operation (already in camelCase)
       const params = {
         scenePath: args.scenePath,
@@ -1833,48 +1789,16 @@ class GodotServer {
    * Handle the add_node tool
    */
   private async handleAddNode(args: any) {
-    // Normalize parameters to camelCase
     args = this.normalizeParameters(args);
-    
-    if (!args.projectPath || !args.scenePath || !args.nodeType || !args.nodeName) {
-      return this.createErrorResponse(
-        'Missing required parameters',
-        ['Provide projectPath, scenePath, nodeType, and nodeName']
-      );
+    if (!args.scenePath || !args.nodeType || !args.nodeName) {
+      return this.createErrorResponse('scenePath, nodeType, and nodeName are required', []);
     }
-
-    if (!this.validatePath(args.projectPath) || !this.validatePath(args.scenePath)) {
-      return this.createErrorResponse(
-        'Invalid path',
-        ['Provide valid paths without ".." or other potentially unsafe characters']
-      );
+    if (!this.validatePath(args.scenePath)) {
+      return this.createErrorResponse('Invalid scenePath', []);
     }
-
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
     try {
-      // Check if the project directory exists and contains a project.godot file
-      const projectFile = join(args.projectPath, 'project.godot');
-      if (!existsSync(projectFile)) {
-        return this.createErrorResponse(
-          `Not a valid Godot project: ${args.projectPath}`,
-          [
-            'Ensure the path points to a directory containing a project.godot file',
-            'Use list_projects to find valid Godot projects',
-          ]
-        );
-      }
-
-      // Check if the scene file exists
-      const scenePath = join(args.projectPath, args.scenePath);
-      if (!existsSync(scenePath)) {
-        return this.createErrorResponse(
-          `Scene file does not exist: ${args.scenePath}`,
-          [
-            'Ensure the scene path is correct',
-            'Use create_scene to create a new scene first',
-          ]
-        );
-      }
-
       // Prepare parameters for the operation (already in camelCase)
       const params: any = {
         scenePath: args.scenePath,
@@ -1929,65 +1853,22 @@ class GodotServer {
    * Handle the load_sprite tool
    */
   private async handleLoadSprite(args: any) {
-    // Normalize parameters to camelCase
     args = this.normalizeParameters(args);
-    
-    if (!args.projectPath || !args.scenePath || !args.nodePath || !args.texturePath) {
-      return this.createErrorResponse(
-        'Missing required parameters',
-        ['Provide projectPath, scenePath, nodePath, and texturePath']
-      );
+    if (!args.scenePath || !args.nodePath || !args.texturePath) {
+      return this.createErrorResponse('scenePath, nodePath, and texturePath are required', []);
     }
-
-    if (
-      !this.validatePath(args.projectPath) ||
-      !this.validatePath(args.scenePath) ||
-      !this.validatePath(args.nodePath) ||
-      !this.validatePath(args.texturePath)
-    ) {
-      return this.createErrorResponse(
-        'Invalid path',
-        ['Provide valid paths without ".." or other potentially unsafe characters']
-      );
+    if (!this.validatePath(args.scenePath) || !this.validatePath(args.nodePath) || !this.validatePath(args.texturePath)) {
+      return this.createErrorResponse('Invalid path in arguments', []);
     }
-
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
+    const texturePath = join(args.projectPath, args.texturePath);
+    if (!existsSync(texturePath)) {
+      return this.createErrorResponse(`Texture file does not exist: ${args.texturePath}`, [
+        'Ensure the texture path is correct',
+      ]);
+    }
     try {
-      // Check if the project directory exists and contains a project.godot file
-      const projectFile = join(args.projectPath, 'project.godot');
-      if (!existsSync(projectFile)) {
-        return this.createErrorResponse(
-          `Not a valid Godot project: ${args.projectPath}`,
-          [
-            'Ensure the path points to a directory containing a project.godot file',
-            'Use list_projects to find valid Godot projects',
-          ]
-        );
-      }
-
-      // Check if the scene file exists
-      const scenePath = join(args.projectPath, args.scenePath);
-      if (!existsSync(scenePath)) {
-        return this.createErrorResponse(
-          `Scene file does not exist: ${args.scenePath}`,
-          [
-            'Ensure the scene path is correct',
-            'Use create_scene to create a new scene first',
-          ]
-        );
-      }
-
-      // Check if the texture file exists
-      const texturePath = join(args.projectPath, args.texturePath);
-      if (!existsSync(texturePath)) {
-        return this.createErrorResponse(
-          `Texture file does not exist: ${args.texturePath}`,
-          [
-            'Ensure the texture path is correct',
-            'Upload or create the texture file first',
-          ]
-        );
-      }
-
       // Prepare parameters for the operation (already in camelCase)
       const params = {
         scenePath: args.scenePath,
@@ -2033,52 +1914,16 @@ class GodotServer {
    * Handle the export_mesh_library tool
    */
   private async handleExportMeshLibrary(args: any) {
-    // Normalize parameters to camelCase
     args = this.normalizeParameters(args);
-    
-    if (!args.projectPath || !args.scenePath || !args.outputPath) {
-      return this.createErrorResponse(
-        'Missing required parameters',
-        ['Provide projectPath, scenePath, and outputPath']
-      );
+    if (!args.scenePath || !args.outputPath) {
+      return this.createErrorResponse('scenePath and outputPath are required', []);
     }
-
-    if (
-      !this.validatePath(args.projectPath) ||
-      !this.validatePath(args.scenePath) ||
-      !this.validatePath(args.outputPath)
-    ) {
-      return this.createErrorResponse(
-        'Invalid path',
-        ['Provide valid paths without ".." or other potentially unsafe characters']
-      );
+    if (!this.validatePath(args.scenePath) || !this.validatePath(args.outputPath)) {
+      return this.createErrorResponse('Invalid path in arguments', []);
     }
-
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
     try {
-      // Check if the project directory exists and contains a project.godot file
-      const projectFile = join(args.projectPath, 'project.godot');
-      if (!existsSync(projectFile)) {
-        return this.createErrorResponse(
-          `Not a valid Godot project: ${args.projectPath}`,
-          [
-            'Ensure the path points to a directory containing a project.godot file',
-            'Use list_projects to find valid Godot projects',
-          ]
-        );
-      }
-
-      // Check if the scene file exists
-      const scenePath = join(args.projectPath, args.scenePath);
-      if (!existsSync(scenePath)) {
-        return this.createErrorResponse(
-          `Scene file does not exist: ${args.scenePath}`,
-          [
-            'Ensure the scene path is correct',
-            'Use create_scene to create a new scene first',
-          ]
-        );
-      }
-
       // Prepare parameters for the operation (already in camelCase)
       const params: any = {
         scenePath: args.scenePath,
@@ -2128,56 +1973,19 @@ class GodotServer {
    * Handle the save_scene tool
    */
   private async handleSaveScene(args: any) {
-    // Normalize parameters to camelCase
     args = this.normalizeParameters(args);
-    
-    if (!args.projectPath || !args.scenePath) {
-      return this.createErrorResponse(
-        'Missing required parameters',
-        ['Provide projectPath and scenePath']
-      );
+    if (!args.scenePath) {
+      return this.createErrorResponse('scenePath is required', []);
     }
-
-    if (!this.validatePath(args.projectPath) || !this.validatePath(args.scenePath)) {
-      return this.createErrorResponse(
-        'Invalid path',
-        ['Provide valid paths without ".." or other potentially unsafe characters']
-      );
+    if (!this.validatePath(args.scenePath)) {
+      return this.createErrorResponse('Invalid scenePath', []);
     }
-
-    // If newPath is provided, validate it
     if (args.newPath && !this.validatePath(args.newPath)) {
-      return this.createErrorResponse(
-        'Invalid new path',
-        ['Provide a valid new path without ".." or other potentially unsafe characters']
-      );
+      return this.createErrorResponse('Invalid newPath', []);
     }
-
+    const pre = await this.preflightProject(args, true);
+    if (!pre.ok) return pre.response;
     try {
-      // Check if the project directory exists and contains a project.godot file
-      const projectFile = join(args.projectPath, 'project.godot');
-      if (!existsSync(projectFile)) {
-        return this.createErrorResponse(
-          `Not a valid Godot project: ${args.projectPath}`,
-          [
-            'Ensure the path points to a directory containing a project.godot file',
-            'Use list_projects to find valid Godot projects',
-          ]
-        );
-      }
-
-      // Check if the scene file exists
-      const scenePath = join(args.projectPath, args.scenePath);
-      if (!existsSync(scenePath)) {
-        return this.createErrorResponse(
-          `Scene file does not exist: ${args.scenePath}`,
-          [
-            'Ensure the scene path is correct',
-            'Use create_scene to create a new scene first',
-          ]
-        );
-      }
-
       // Prepare parameters for the operation (already in camelCase)
       const params: any = {
         scenePath: args.scenePath,
@@ -3292,6 +3100,117 @@ class GodotServer {
         []
       );
     }
+  }
+
+  /**
+   * Capture a screenshot via file-based IPC with TestController in a running game.
+   *
+   * Flow:
+   *   1. Write a request JSON file into <projectPath>/.mcp_screenshots/request.json
+   *   2. TestController._process() polls every ~6 frames, reads+deletes the
+   *      request, calls get_viewport().get_texture().get_image(), writes PNG,
+   *      writes a response JSON file.
+   *   3. We poll for the response file with a timeout.
+   *
+   * Requires the game to already be running (via run_project / test_run_scenario).
+   * The TestController polling is gated on OS.is_debug_build() so it's a no-op
+   * in exported/production builds.
+   */
+  private async handleTestTakeScreenshot(rawArgs: any) {
+    const args = this.normalizeParameters(rawArgs);
+    const pre = await this.preflightProject(args);
+    if (!pre.ok) return pre.response;
+
+    if (!this.activeProcess) {
+      return this.createErrorResponse(
+        'No active Godot process. test_take_screenshot requires a running game.',
+        [
+          'Start the game first with run_project or test_run_scenario',
+          'For standalone scenes without autoload deps, use take_screenshot instead',
+        ]
+      );
+    }
+
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const mcpDir = join(args.projectPath, '.mcp_screenshots');
+    const requestFile = join(mcpDir, 'request.json');
+    const responseFile = join(mcpDir, 'response.json');
+
+    try {
+      mkdirSync(mcpDir, { recursive: true });
+    } catch (e) {
+      // ignore - errors will surface below
+    }
+
+    // Clear any stale response from a previous request
+    if (existsSync(responseFile)) {
+      try { unlinkSync(responseFile); } catch {}
+    }
+
+    const payload: Record<string, unknown> = { request_id: requestId };
+    if (args.outputPath) payload.output_path = args.outputPath;
+
+    try {
+      writeFileSync(requestFile, JSON.stringify(payload));
+    } catch (e: any) {
+      return this.createErrorResponse(
+        `Failed to write screenshot request file: ${e?.message || 'unknown'}`,
+        ['Check that the project directory is writable']
+      );
+    }
+
+    const timeoutMs = typeof args.timeout === 'number' ? args.timeout : 10000;
+    const pollMs = 100;
+    const start = Date.now();
+
+    while (Date.now() - start < timeoutMs) {
+      if (existsSync(responseFile)) {
+        try {
+          const raw = readFileSync(responseFile, 'utf-8');
+          // Empty file means the writer is still flushing - wait and retry
+          if (!raw.trim()) {
+            await new Promise((r) => setTimeout(r, pollMs));
+            continue;
+          }
+          const response = JSON.parse(raw);
+          // Delete the response so the next call starts clean
+          try { unlinkSync(responseFile); } catch {}
+          if (response.request_id && response.request_id !== requestId) {
+            // Stale response from a previous request; keep polling
+            continue;
+          }
+          if (response.status === 'ok') {
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: `Screenshot saved to: ${response.absolute_path || response.path}`,
+                },
+              ],
+            };
+          }
+          return this.createErrorResponse(
+            `Screenshot failed: ${response.error || 'unknown error'}`,
+            []
+          );
+        } catch (e) {
+          // Parse error likely means the file is still being written; retry
+        }
+      }
+      await new Promise((r) => setTimeout(r, pollMs));
+    }
+
+    // Timed out - try to clean up our stale request so we don't pollute the next call
+    try { if (existsSync(requestFile)) unlinkSync(requestFile); } catch {}
+
+    return this.createErrorResponse(
+      `Screenshot request timed out after ${timeoutMs}ms.`,
+      [
+        'Ensure the game is running in a debug build (TestController polling is gated on OS.is_debug_build())',
+        'Verify the game window is not paused or minimized',
+        'Check stdout via get_debug_output for TestController error messages',
+      ]
+    );
   }
 
   /**
